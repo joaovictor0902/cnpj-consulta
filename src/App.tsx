@@ -4,6 +4,7 @@ import { EmptyState } from './components/EmptyState';
 import { ErrorAlert } from './components/ErrorAlert';
 import { SpinnerIcon } from './components/Icons';
 import { RecentSearches } from './components/RecentSearches';
+import { QsaSection } from './components/QsaSection';
 import { SummaryCard } from './components/SummaryCard';
 import { useCnpjLookup } from './hooks/useCnpjLookup';
 import { useRecentSearches } from './hooks/useRecentSearches';
@@ -128,6 +129,7 @@ export default function App() {
                 onIeChange={handleIeChange}
               />
             </div>
+            <QsaSection data={data} />
             <div className="flex justify-end print:hidden">
               <button
                 onClick={downloadPdf}

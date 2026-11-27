@@ -1,8 +1,9 @@
 import { jsPDF } from 'jspdf';
 import type { CnpjResponse } from './types';
-import { formatCep, formatPhone, formatDateBR, formatCnpj } from './format';
+import { formatCep, formatPhone, formatDateBR, formatCnpj, formatCurrencyBRL } from './format';
 import { LOGO_BASE64 } from '../assets/logoBase64';
 import { getPrincipalInscricaoEstadual } from './inscricaoEstadual';
+import { extrairSocios, QSA_SEM_REGISTROS, TITULO_QSA } from './qsa';
 
 // ── Constantes do layout ──────────────────────────────────────────────────────
 const PAGE_W = 210; // A4 largura em mm
@@ -36,6 +37,7 @@ type CellDef = {
  */
 export function generateCnpjPdf(data: CnpjResponse, customIeText?: string | null): jsPDF {
   const pdf = new jsPDF('p', 'mm', 'a4');
+  pdf.setDisplayMode('fullpage', 'continuous');
 
   // ── Extração dos dados ──────────────────────────────────────────────────────
   const est = data.estabelecimento;
@@ -125,9 +127,15 @@ export function generateCnpjPdf(data: CnpjResponse, customIeText?: string | null
   function calcCellHeight(cell: CellDef): number {
     const cellW = CONTENT_W * cell.widthPct;
     const innerW = cellW - CELL_PAD_X * 2;
+    pdf.setFont('Helvetica', 'bold');
     const labelLines = wrapText(cell.label.toUpperCase(), innerW, LABEL_FONT_SIZE);
+    pdf.setFont('Helvetica', cell.valueBold ? 'bold' : 'normal');
     const valueLines = wrapText(cell.value, innerW, VALUE_FONT_SIZE);
     return CELL_PAD_Y * 2 + labelLines.length * (LABEL_FONT_SIZE * 0.4) + 1.5 + valueLines.length * LINE_HEIGHT;
+  }
+
+  function calcRowHeight(cells: CellDef[]): number {
+    return Math.max(...cells.map(calcCellHeight));
   }
 
   /** Verifica se precisa adicionar nova página */
@@ -149,7 +157,7 @@ export function generateCnpjPdf(data: CnpjResponse, customIeText?: string | null
   /** Desenha uma row de células */
   function drawRow(cells: CellDef[]) {
     // Calcula a altura máxima da row
-    const rowH = Math.max(...cells.map(calcCellHeight));
+    const rowH = calcRowHeight(cells);
     ensureSpace(rowH);
 
     let x = MARGIN;
@@ -352,6 +360,43 @@ export function generateCnpjPdf(data: CnpjResponse, customIeText?: string | null
     { label: 'Situação Especial', value: situacaoEspecial, widthPct: 0.75 },
     { label: 'Data da Situação Especial', value: dataSituacaoEspecial, widthPct: 0.25 },
   ]);
+
+  const capital = data.capital_social?.trim();
+  const capitalRow: CellDef[] = [{
+    label: 'Capital social',
+    value: capital ? formatCurrencyBRL(capital).replace(/\u00a0/g, ' ') : 'Não informado',
+    widthPct: 1,
+  }];
+  const socios = extrairSocios(data);
+  const grupos = socios.map((socio) => {
+    const linhas: CellDef[][] = [[
+      { label: 'Nome / Nome empresarial', value: socio.nome || 'Nome não informado', widthPct: 0.65 },
+      { label: 'Qualificação', value: socio.qualificacao || 'Não informada', widthPct: 0.35 },
+    ]];
+    if (socio.representante) {
+      linhas.push([
+        { label: 'Representante legal', value: socio.representante, widthPct: 0.65 },
+        { label: 'Qualificação do representante', value: socio.qualificacaoRepresentante || 'Não informada', widthPct: 0.35 },
+      ]);
+    }
+    return linhas;
+  });
+  if (grupos.length === 0) grupos.push([[{ label: 'Sócios e administradores', value: QSA_SEM_REGISTROS, widthPct: 1 }]]);
+  const alturas = grupos.map((grupo) => grupo.reduce((altura, linha) => altura + calcRowHeight(linha), 0));
+
+  const qsaTitleHeight = 11;
+  ensureSpace(qsaTitleHeight + calcRowHeight(capitalRow) + alturas[0]);
+  pdf.setFont('Helvetica', 'bold');
+  pdf.setFontSize(HEADER_FONT_SIZE);
+  pdf.setTextColor('#1c1c1e');
+  pdf.text(TITULO_QSA, MARGIN, cursorY + 8);
+  cursorY += qsaTitleHeight;
+  drawRow(capitalRow);
+
+  for (const [index, grupo] of grupos.entries()) {
+    ensureSpace(alturas[index]);
+    for (const linha of grupo) drawRow(linha);
+  }
 
   return pdf;
 }

@@ -27,6 +27,24 @@ export type InscricaoEstadual = {
   estado?: Estado;
 };
 
+type QualificacaoSocietaria = { id?: number | string; descricao?: string | null };
+
+type SocioCnpjWs = {
+  nome?: string | null;
+  qualificacao_socio?: QualificacaoSocietaria | null;
+  nome_representante?: string | null;
+  qualificacao_representante?: QualificacaoSocietaria | string | null;
+};
+
+type SocioReceita = {
+  nome_socio?: string | null;
+  codigo_qualificacao_socio?: number | null;
+  qualificacao_socio?: string | null;
+  nome_representante_legal?: string | null;
+  codigo_qualificacao_representante_legal?: number | null;
+  qualificacao_representante_legal?: string | null;
+};
+
 export type Estabelecimento = {
   cnpj?: string;
   tipo?: string;
@@ -70,7 +88,8 @@ export type CnpjResponse = {
   _ieOrigem?: 'publica' | 'comercial' | 'sintegraws' | 'nuvemfiscal' | 'sefaz_a1' | 'manual' | 'custom_salvo';
   _ieAtualizadoEm?: string;
   _provedorOrigem?: 'cnpj_ws' | 'minhareceita' | 'brasilapi';
-  qsa?: any[];
+  qsa?: SocioReceita[] | null;
+  socios?: SocioCnpjWs[] | null;
 };
 
 export type LookupStatus = 'idle' | 'loading' | 'success' | 'error';
