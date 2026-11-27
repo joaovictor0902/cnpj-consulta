@@ -244,6 +244,12 @@ export function SummaryCard({ data, customIeText, onIeChange }: SummaryCardProps
         </Cell>
       </Row>
 
+      <Row>
+        <Cell label="Regime tributário" className="w-full">
+          {data.regimeTributario?.nome ?? 'Não informado'}
+        </Cell>
+      </Row>
+
       {/* ── INSCRIÇÃO ESTADUAL ── */}
       <Row>
         <Cell label="Inscrição Estadual" className="w-full">

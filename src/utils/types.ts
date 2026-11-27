@@ -1,3 +1,5 @@
+import type { RegistroEcf, RegimeTributario } from './regimeTributario';
+
 export type JsonPrimitive = string | number | boolean | null;
 export type JsonValue = JsonPrimitive | JsonValue[] | JsonObject;
 export type JsonObject = { [key: string]: JsonValue };
@@ -51,6 +53,7 @@ export type Estabelecimento = {
   cidade?: Cidade;
   estado?: Estado;
   inscricoes_estaduais?: InscricaoEstadual[];
+  regimes_tributarios?: RegistroEcf[] | null;
   ente_federativo_responsavel?: string | null;
 };
 
@@ -61,6 +64,8 @@ export type CnpjResponse = {
   atualizado_em?: string;
   porte?: { id?: string; descricao?: string };
   natureza_juridica?: { id?: string; descricao?: string };
+  simples?: { simples?: string | null; mei?: string | null } | null;
+  regimeTributario?: RegimeTributario;
   estabelecimento?: Estabelecimento;
   _ieOrigem?: 'publica' | 'comercial' | 'sintegraws' | 'nuvemfiscal' | 'sefaz_a1' | 'manual' | 'custom_salvo';
   _ieAtualizadoEm?: string;

@@ -1,4 +1,5 @@
 import type { CnpjResponse } from '../utils/types';
+import { identificarRegimeTributario } from '../utils/regimeTributario';
 import { getApiSettings } from './providers';
 
 const PUBLICA_URL = 'https://publica.cnpj.ws/cnpj';
@@ -83,6 +84,7 @@ export function mapReceitaFederalToCnpjResponse(d: Record<string, any>): CnpjRes
     cnpj_raiz: d.cnpj ? String(d.cnpj).replace(/\D/g, '').slice(0, 8) : undefined,
     razao_social: d.razao_social || '—',
     capital_social: d.capital_social != null ? String(d.capital_social) : undefined,
+    regimeTributario: identificarRegimeTributario(d.opcao_pelo_mei, d.opcao_pelo_simples, d.regime_tributario),
     atualizado_em: new Date().toISOString(),
     porte: {
       id: d.codigo_porte != null ? String(d.codigo_porte) : undefined,
@@ -187,7 +189,7 @@ async function fetchBrasilApi(cnpjDigits: string, signal?: AbortSignal): Promise
 /**
  * Função principal de consulta de CNPJ com tolerância a falhas e contingência automática
  */
-export async function fetchCnpj(cnpjDigits: string, signal?: AbortSignal): Promise<CnpjResponse> {
+async function fetchCnpjFromProviders(cnpjDigits: string, signal?: AbortSignal): Promise<CnpjResponse> {
   const cleanDigits = cnpjDigits.replace(/\D/g, '');
   if (!cleanDigits || cleanDigits.length !== 14) {
     throw new ApiError('CNPJ inválido. Verifique os dígitos informados.', 400);
@@ -248,16 +250,17 @@ export async function fetchCnpj(cnpjDigits: string, signal?: AbortSignal): Promi
       }
       return netlifyData;
     }
-    if (netlifyRes.status === 404) {
+    const isNetlifyResponse = netlifyRes.headers.get('content-type')?.includes('application/json');
+    if (isNetlifyResponse && netlifyRes.status === 404) {
       throw new ApiError('CNPJ não encontrado na base de dados.', 404);
     }
-    if (netlifyRes.status === 400) {
+    if (isNetlifyResponse && netlifyRes.status === 400) {
       throw new ApiError('CNPJ inválido. Verifique os dígitos informados.', 400);
     }
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err;
     if (err instanceof ApiError && (err.status === 404 || err.status === 400)) throw err;
-    // Em dev local (/api/consulta-cnpj dá 404 porque não tem o Netlify CLI rodando) ou timeout
+    // Sem a função Netlify disponível ou em caso de timeout, usa os provedores diretos.
   }
 
   // 3. Tenta CNPJ.ws pública com timeout curto (3.5 segundos para não prender o usuário se estiver fora do ar)
@@ -306,4 +309,23 @@ export async function fetchCnpj(cnpjDigits: string, signal?: AbortSignal): Promi
   throw new ApiError(
     'O serviço de consulta está temporariamente indisponível em todos os provedores. Tente novamente em instantes.'
   );
+}
+
+export async function fetchCnpj(cnpjDigits: string, signal?: AbortSignal): Promise<CnpjResponse> {
+  const data = await fetchCnpjFromProviders(cnpjDigits, signal);
+  if (data._provedorOrigem !== 'cnpj_ws') return data;
+
+  const registros = data.estabelecimento?.regimes_tributarios;
+  const regime = identificarRegimeTributario(data.simples?.mei, data.simples?.simples, registros);
+  if (regime) return { ...data, regimeTributario: regime };
+  if (registros?.length) return data;
+
+  // A resposta pública da CNPJ.ws não inclui a ECF. Consulta o provedor de contingência para completar o dado.
+  try {
+    const { regimeTributario } = await fetchMinhaReceita(cnpjDigits.replace(/\D/g, ''), signal);
+    return regimeTributario ? { ...data, regimeTributario } : data;
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    return data;
+  }
 }

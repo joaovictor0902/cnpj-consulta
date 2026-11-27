@@ -1,4 +1,5 @@
 import type { Context, Config } from '@netlify/functions';
+import { identificarRegimeTributario } from '../../src/utils/regimeTributario';
 
 function mapMinhaReceitaToCnpjResponse(d: Record<string, any>) {
   let ddd1: string | null = null;
@@ -29,6 +30,7 @@ function mapMinhaReceitaToCnpjResponse(d: Record<string, any>) {
     cnpj_raiz: d.cnpj ? String(d.cnpj).replace(/\D/g, '').slice(0, 8) : undefined,
     razao_social: d.razao_social || '—',
     capital_social: d.capital_social != null ? String(d.capital_social) : undefined,
+    regimeTributario: identificarRegimeTributario(d.opcao_pelo_mei, d.opcao_pelo_simples, d.regime_tributario),
     atualizado_em: new Date().toISOString(),
     porte: {
       id: d.codigo_porte != null ? String(d.codigo_porte) : undefined,

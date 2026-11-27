@@ -276,6 +276,12 @@ export function generateCnpjPdf(data: CnpjResponse, customIeText?: string | null
     { label: 'Porte', value: porte, widthPct: 0.18 },
   ]);
 
+  drawRow([{
+    label: 'Regime tributário',
+    value: data.regimeTributario?.nome ?? 'Não informado',
+    widthPct: 1,
+  }]);
+
   // Inscrição Estadual
   drawRow([{ label: 'Inscrição Estadual', value: ieText, widthPct: 1, valueBold: true }]);
 
