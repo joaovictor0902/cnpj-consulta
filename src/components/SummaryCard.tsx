@@ -3,6 +3,7 @@ import type { CnpjResponse, InscricaoEstadual } from '../utils/types';
 import { formatCep, formatPhone, formatDateBR, formatCnpj } from '../utils/format';
 import { CopyIcon, CheckIcon, EditIcon, ExternalLinkIcon } from './Icons';
 import { getPrincipalInscricaoEstadual } from '../utils/inscricaoEstadual';
+import { formatarRegimeTributario } from '../utils/regimeTributario';
 import { copyCnpjToClipboard } from '../utils/sintegraLinks';
 
 import { LOGO_BASE64 } from '../assets/logoBase64';
@@ -246,7 +247,7 @@ export function SummaryCard({ data, customIeText, onIeChange }: SummaryCardProps
 
       <Row>
         <Cell label="Regime tributário" className="w-full">
-          {data.regimeTributario?.nome ?? 'Não informado'}
+          {formatarRegimeTributario(data.regimeTributario)}
         </Cell>
       </Row>
 

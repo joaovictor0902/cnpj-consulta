@@ -1,6 +1,14 @@
-export type RegimeTributario =
+export type RegimeTributario = (
   | { nome: 'MEI' | 'Simples Nacional'; ano?: never }
-  | { nome: 'Lucro Real' | 'Lucro Presumido'; ano: number };
+  | { nome: 'Lucro Real' | 'Lucro Presumido'; ano: number }
+) & { origem?: 'matriz' };
+
+export function formatarRegimeTributario(regime?: RegimeTributario): string {
+  if (!regime) return 'Não informado';
+  if (regime.origem !== 'matriz') return regime.nome;
+
+  return regime.ano ? `${regime.nome} (ECF da matriz, ${regime.ano})` : `${regime.nome} (matriz)`;
+}
 
 export type RegistroEcf = {
   ano?: number | string | null;
@@ -29,8 +37,8 @@ export function identificarRegimeTributario(
   simples: boolean | string | null | undefined,
   registros?: RegistroEcf[] | null,
 ): RegimeTributario | undefined {
-  if (mei === true || mei === 'S') return { nome: 'MEI' };
-  if (simples === true || simples === 'S') return { nome: 'Simples Nacional' };
+  if (mei === true || mei === 'S' || mei === 'Sim') return { nome: 'MEI' };
+  if (simples === true || simples === 'S' || simples === 'Sim') return { nome: 'Simples Nacional' };
   if (!Array.isArray(registros)) return;
 
   let anoMaisRecente = 0;

@@ -4,6 +4,7 @@ import { formatCep, formatPhone, formatDateBR, formatCnpj, formatCurrencyBRL } f
 import { LOGO_BASE64 } from '../assets/logoBase64';
 import { getPrincipalInscricaoEstadual } from './inscricaoEstadual';
 import { extrairSocios, QSA_SEM_REGISTROS, TITULO_QSA } from './qsa';
+import { formatarRegimeTributario } from './regimeTributario';
 
 // ── Constantes do layout ──────────────────────────────────────────────────────
 const PAGE_W = 210; // A4 largura em mm
@@ -286,7 +287,7 @@ export function generateCnpjPdf(data: CnpjResponse, customIeText?: string | null
 
   drawRow([{
     label: 'Regime tributário',
-    value: data.regimeTributario?.nome ?? 'Não informado',
+    value: formatarRegimeTributario(data.regimeTributario),
     widthPct: 1,
   }]);
 

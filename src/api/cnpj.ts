@@ -5,6 +5,20 @@ import { getApiSettings } from './providers';
 const PUBLICA_URL = 'https://publica.cnpj.ws/cnpj';
 const COMERCIAL_URL = 'https://comercial.cnpj.ws/cnpj';
 
+function cnpjDaOrdemInicial(raiz: string): string {
+  let cnpj = `${raiz}0001`;
+
+  for (let i = 0; i < 2; i++) {
+    const soma = [...cnpj].reverse().reduce((total, digito, indice) => {
+      return total + Number(digito) * (2 + indice % 8);
+    }, 0);
+    const resto = soma % 11;
+    cnpj += resto < 2 ? '0' : String(11 - resto);
+  }
+
+  return cnpj;
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -313,19 +327,46 @@ async function fetchCnpjFromProviders(cnpjDigits: string, signal?: AbortSignal):
 
 export async function fetchCnpj(cnpjDigits: string, signal?: AbortSignal): Promise<CnpjResponse> {
   const data = await fetchCnpjFromProviders(cnpjDigits, signal);
-  if (data._provedorOrigem !== 'cnpj_ws') return data;
+  if (data.regimeTributario) return data;
 
-  const registros = data.estabelecimento?.regimes_tributarios;
-  const regime = identificarRegimeTributario(data.simples?.mei, data.simples?.simples, registros);
-  if (regime) return { ...data, regimeTributario: regime };
-  if (registros?.length) return data;
+  const cleanDigits = cnpjDigits.replace(/\D/g, '');
+  if (data._provedorOrigem === 'cnpj_ws') {
+    const registros = data.estabelecimento?.regimes_tributarios;
+    const regime = identificarRegimeTributario(data.simples?.mei, data.simples?.simples, registros);
+    if (regime) return { ...data, regimeTributario: regime };
 
-  // A resposta pública da CNPJ.ws não inclui a ECF. Consulta o provedor de contingência para completar o dado.
-  try {
-    const { regimeTributario } = await fetchMinhaReceita(cnpjDigits.replace(/\D/g, ''), signal);
-    return regimeTributario ? { ...data, regimeTributario } : data;
-  } catch (err) {
-    if (signal?.aborted) throw err;
-    return data;
+    // A resposta pública da CNPJ.ws não inclui a ECF.
+    if (!registros?.length) {
+      try {
+        const { regimeTributario } = await fetchMinhaReceita(cleanDigits, signal);
+        if (regimeTributario) return { ...data, regimeTributario };
+      } catch (err) {
+        if (signal?.aborted) throw err;
+      }
+    }
   }
+
+  if (data.estabelecimento?.tipo?.trim().toUpperCase() !== 'FILIAL') return data;
+
+  // A ordem 0001 é a primeira inscrição da empresa. Confirme se ela é a matriz.
+  const candidato = cnpjDaOrdemInicial(cleanDigits.slice(0, 8));
+  if (candidato === cleanDigits) return data;
+
+  for (const consultar of [fetchMinhaReceita, fetchBrasilApi]) {
+    try {
+      const matriz = await consultar(candidato, signal);
+      const estabelecimento = matriz.estabelecimento;
+      if (
+        estabelecimento?.cnpj === candidato &&
+        estabelecimento.tipo?.trim().toUpperCase() === 'MATRIZ' &&
+        matriz.regimeTributario
+      ) {
+        return { ...data, regimeTributario: { ...matriz.regimeTributario, origem: 'matriz' } };
+      }
+    } catch (err) {
+      if (signal?.aborted) throw err;
+    }
+  }
+
+  return data;
 }
